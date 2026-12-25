@@ -2,10 +2,13 @@ GOCMD=GO111MODULE=on CGO_ENABLED=0 go
 GOBUILD=${GOCMD} build
 
 .PHONY: init
-# Initialize environment
+# Install repository hooks with the existing toolchain
 init:
-	pre-commit install
-	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.1.6
+	python3 -B tools/quality.py install
+
+.PHONY: install-generators
+# Download and install optional code generation tools
+install-generators:
 	go install github.com/google/wire/cmd/wire@latest
 	go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
 	go install github.com/envoyproxy/protoc-gen-validate@latest
@@ -28,15 +31,22 @@ lint:
 	golangci-lint run ./...
 
 .PHONY: license-check
-# Check licenses of dependencies
+license-check: export GOPROXY := off
+license-check: export GONOPROXY := none
+license-check: export GOTOOLCHAIN := local
+# Check dependency licenses using the local module cache
 license-check:
-	./hack/licenses-check
+	python3 -B tools/quality.py licenses
 
 .PHONY: license-report
-# Generate license report
+# Generate local license reports
 license-report:
-	./hack/licenses-generate
+	./.hack/licenses-generate
+
 .PHONY: test-coverage
+# Run tests with coverage
+test-coverage:
+	./.hack/tools.sh test_coverage
 
 # Show help
 help:

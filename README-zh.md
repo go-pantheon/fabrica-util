@@ -108,8 +108,10 @@ go get github.com/go-pantheon/fabrica-util
 
 ### 初始化开发环境
 
+先按[检查说明](docs/conventions.md)准备工具，再安装本仓钩子。需要下载代码生成工具时，单独运行 `make install-generators`。
+
 ```bash
-make init
+python3 -B tools/quality.py install
 ```
 
 ### 运行测试
@@ -310,20 +312,9 @@ import (
 
 ## 开发指南
 
-### 许可证合规
+### 依赖许可证
 
-项目对所有依赖项强制执行许可证合规。我们只允许以下许可证：
-- MIT
-- Apache-2.0
-- BSD-2-Clause
-- BSD-3-Clause
-- ISC
-- MPL-2.0
-
-许可证检查在以下情况执行：
-- CI/CD 流水线中自动执行
-- 通过预提交钩子在本地执行
-- 使用 `make license-check` 手动执行
+使用 `go-licenses` v2.0.1，运行 `python3 -B tools/quality.py licenses`。允许的许可证为 MIT、Apache-2.0、BSD-2-Clause、BSD-3-Clause、ISC 和 MPL-2.0。需要[本地报告](.hack/LICENSE-CHECK.md)时，另行运行 `make license-report`。
 
 ### 测试
 
