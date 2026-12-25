@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -387,71 +388,124 @@ func (s *StopperTest) Run(i int32) {
 }
 
 func (s *StopperTest) Stop(ctx context.Context) error {
-	_ = s.TurnOff(func() error {
+	return s.TurnOff(func() error {
 		s.turnOffCounter.Add(s.goStopCounter.Load())
 		return nil
 	})
-
-	return nil
 }
 
 func TestStopper_GoAndQuickStop(t *testing.T) {
 	t.Parallel()
 
-	stopper := NewStopper(time.Second, WithQuickStop())
+	synctest.Test(t, func(t *testing.T) {
+		stopper := NewStopper(time.Second, WithQuickStop())
 
-	var (
-		called []string
-		mu     sync.Mutex
-	)
+		var (
+			called []string
+			mu     sync.Mutex
+		)
 
-	stop := func() error {
+		stop := func() error {
+			mu.Lock()
+			called = append(called, "stop")
+			mu.Unlock()
+
+			return nil
+		}
+		fn := func() error {
+			mu.Lock()
+			called = append(called, "fn")
+			mu.Unlock()
+
+			return nil
+		}
+
+		// Quick stop may run while another task is still blocked.
+		release := make(chan struct{})
+		defer close(release)
+
+		stopper.Go("held", func() error {
+			<-release
+			return nil
+		})
+		synctest.Wait()
+
+		stopper.GoAndStop("test", fn, stop)
+
+		synctest.Wait()
+
 		mu.Lock()
-		called = append(called, "stop")
-		mu.Unlock()
+		defer mu.Unlock()
 
-		return nil
-	}
-	fn := func() error {
-		mu.Lock()
-		called = append(called, "fn")
-		mu.Unlock()
-
-		return nil
-	}
-
-	stopper.GoAndStop("test", fn, stop)
-
-	time.Sleep(50 * time.Millisecond)
-
-	mu.Lock()
-	defer mu.Unlock()
-
-	assert.GreaterOrEqual(t, len(called), 2)
-	assert.Equal(t, "fn", called[0])
-	assert.Equal(t, "stop", called[1])
+		if assert.GreaterOrEqual(t, len(called), 2) {
+			assert.Equal(t, "fn", called[0])
+			assert.Equal(t, "stop", called[1])
+		}
+	})
 }
 
 func TestStopper_GoAndFinalStop(t *testing.T) {
 	t.Parallel()
 
-	stopperTest := &StopperTest{
-		Stopper: NewStopper(time.Second, WithFinalStop()),
-	}
+	synctest.Test(t, func(t *testing.T) {
+		stopperTest := &StopperTest{
+			Stopper: NewStopper(time.Second, WithFinalStop()),
+		}
 
-	c := int32(10)
+		c := int32(10)
 
-	for i := range c {
-		stopperTest.Run(i)
-	}
+		for i := range c {
+			stopperTest.Run(i)
+		}
 
-	time.Sleep(time.Millisecond * 1)
+		// Stop and TurnOff do not wait for Go tasks. Drain these tasks before taking the snapshot.
+		synctest.Wait()
 
-	err := stopperTest.Stop(context.Background())
-	require.NoError(t, err)
+		err := stopperTest.Stop(context.Background())
+		require.NoError(t, err)
 
-	assert.Equal(t, c, stopperTest.goStopCounter.Load())
-	assert.Equal(t, c, stopperTest.turnOffCounter.Load())
+		assert.Equal(t, c, stopperTest.goStopCounter.Load())
+		assert.Equal(t, c, stopperTest.turnOffCounter.Load())
+	})
+}
+
+func TestStopper_GoWaitStopFinal(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		stopper := NewStopper(time.Second, WithFinalStop())
+		first := make(chan struct{})
+		last := make(chan struct{})
+
+		stopper.Go("first", func() error {
+			<-first
+			return nil
+		})
+		stopper.Go("last", func() error {
+			<-last
+			return nil
+		})
+
+		// Both tasks must register before either can trigger the wait.
+		synctest.Wait()
+
+		var stopped bool
+
+		stopper.GoWaitStop("stop", func() error {
+			stopped = true
+			return nil
+		})
+		synctest.Wait()
+		assert.False(t, stopped)
+
+		close(first)
+		synctest.Wait()
+		assert.False(t, stopped)
+
+		close(last)
+		synctest.Wait()
+		assert.True(t, stopped)
+	})
 }
 
 func BenchmarkStopper_TriggerStop(b *testing.B) {
