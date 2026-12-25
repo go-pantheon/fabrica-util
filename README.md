@@ -96,7 +96,7 @@ Comprehensive cryptographic operations:
 
 ## Requirements
 
-- Go 1.24+
+- Go 1.27.5+
 
 ## Quick Start
 

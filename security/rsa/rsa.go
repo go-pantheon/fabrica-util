@@ -4,12 +4,13 @@ package rsa
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 
 	"github.com/pkg/errors"
 )
 
-// Encrypt use rsa public key to encrypt plaintext
+// Encrypt uses RSA-OAEP with SHA-256 and an empty label.
 // pubKey: parsed rsa public key
 // plaintext: plaintext to encrypt
 // return encrypted ciphertext or error
@@ -18,7 +19,7 @@ func Encrypt(pubKey *rsa.PublicKey, plaintext []byte) ([]byte, error) {
 		return nil, errors.New("public key cannot be nil")
 	}
 
-	ciphertext, err := rsa.EncryptPKCS1v15(rand.Reader, pubKey, plaintext)
+	ciphertext, err := rsa.EncryptOAEP(sha256.New(), rand.Reader, pubKey, plaintext, nil)
 	if err != nil {
 		return nil, errors.Wrap(err, "RSA encryption failed")
 	}
@@ -26,7 +27,7 @@ func Encrypt(pubKey *rsa.PublicKey, plaintext []byte) ([]byte, error) {
 	return ciphertext, nil
 }
 
-// Decrypt use rsa private key to decrypt ciphertext
+// Decrypt accepts RSA-OAEP with SHA-256 and an empty label only.
 // privKey: parsed rsa private key
 // ciphertext: ciphertext to decrypt
 // return decrypted plaintext or error
@@ -35,7 +36,7 @@ func Decrypt(privKey *rsa.PrivateKey, ciphertext []byte) ([]byte, error) {
 		return nil, errors.New("private key cannot be nil")
 	}
 
-	plaintext, err := rsa.DecryptPKCS1v15(rand.Reader, privKey, ciphertext)
+	plaintext, err := rsa.DecryptOAEP(sha256.New(), nil, privKey, ciphertext, nil)
 	if err != nil {
 		return nil, errors.Wrap(err, "RSA decryption failed")
 	}

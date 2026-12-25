@@ -151,6 +151,7 @@ func CatchErr(r any) error {
 
 // CatchErrWithSize creates an error with a custom sized stack trace from a recovered panic.
 // stackSize: the maximum size of the runtime stack in bytes (currently unused)
+//
 // Deprecated: stackSize is no longer used, this function is equivalent to CatchErr.
 func CatchErrWithSize(r any, _ int) error {
 	// Implementation is the same as CatchErr to maintain backwards compatibility

@@ -57,7 +57,7 @@ func (f *InsertSQLFieldBuilder) Build() (colSql string, argSql string, values []
 	argSqlB := strings.Builder{}
 
 	for i := range f.fields {
-		argSqlB.WriteString(fmt.Sprintf("$%d, ", f.index+i))
+		fmt.Fprintf(&argSqlB, "$%d, ", f.index+i)
 	}
 
 	return colSql, argSqlB.String(), f.values
@@ -100,7 +100,7 @@ func (f *UpdateSQLFieldBuilder) Build() (sql string, values []any) {
 	sqlb := strings.Builder{}
 
 	for i := range f.fields {
-		sqlb.WriteString(fmt.Sprintf("%s = $%d, ", f.fields[i], f.index+i))
+		fmt.Fprintf(&sqlb, "%s = $%d, ", f.fields[i], f.index+i)
 	}
 
 	return sqlb.String(), f.values
@@ -140,7 +140,7 @@ func (f *SelectSQLFieldBuilder) Build() (sql string, values []any) {
 	sqlb := strings.Builder{}
 
 	for i := range f.fields {
-		sqlb.WriteString(fmt.Sprintf("%s, ", f.fields[i]))
+		fmt.Fprintf(&sqlb, "%s, ", f.fields[i])
 	}
 
 	return sqlb.String(), f.values

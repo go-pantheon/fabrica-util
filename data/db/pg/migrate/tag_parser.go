@@ -91,7 +91,7 @@ func (p *TagParser) ParseTag(field reflect.StructField) (*ColumnTag, error) {
 	if tag == "" {
 		// Check if this is a time.Time field (auto-include)
 		if field.Type == reflect.TypeOf(time.Time{}) ||
-			(field.Type.Kind() == reflect.Ptr && field.Type.Elem() == reflect.TypeOf(time.Time{})) {
+			(field.Type.Kind() == reflect.Pointer && field.Type.Elem() == reflect.TypeOf(time.Time{})) {
 			return p.createDefaultTimeColumn(field), nil
 		}
 
@@ -247,7 +247,7 @@ func (p *TagParser) isKnownParameter(key string) bool {
 // shouldIncludeField determines if a field should be included by default
 func (p *TagParser) shouldIncludeField(field reflect.StructField) bool {
 	fieldType := field.Type
-	if fieldType.Kind() == reflect.Ptr {
+	if fieldType.Kind() == reflect.Pointer {
 		fieldType = fieldType.Elem()
 	}
 
@@ -284,7 +284,7 @@ func (p *TagParser) createDefaultTimeColumn(field reflect.StructField) *ColumnTa
 // inferTypeFromField infers PostgreSQL type from Go field type
 func (p *TagParser) inferTypeFromField(field reflect.StructField, columnTag *ColumnTag) string {
 	fieldType := field.Type
-	if fieldType.Kind() == reflect.Ptr {
+	if fieldType.Kind() == reflect.Pointer {
 		fieldType = fieldType.Elem()
 	}
 

@@ -135,7 +135,11 @@ func BenchmarkRSADecrypt(b *testing.B) {
 	data, _ := xrand.RandAlphaNumString(30)
 	org := []byte(data)
 
-	dst, _ := rsa.EncryptPKCS1v15(rand.Reader, pub, org)
+	dst, err := Encrypt(pub, org)
+	if err != nil {
+		b.Fatal(err)
+	}
+
 	for i := 0; i < b.N; i++ {
 		_, _ = Decrypt(pri, dst)
 	}
@@ -180,4 +184,33 @@ func TestGenerateKeyPair(t *testing.T) {
 	assert.NotEmpty(t, priBytes)
 	t.Logf("pub: %v", base64.URLEncoding.EncodeToString(pubBytes))
 	t.Logf("pri: %v", base64.URLEncoding.EncodeToString(priBytes))
+}
+
+func TestOAEPInterop(t *testing.T) {
+	t.Parallel()
+
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plain := []byte("interop")
+
+	encrypted, err := Encrypt(&key.PublicKey, plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := rsa.DecryptOAEP(sha256.New(), nil, key, encrypted, nil)
+	assert.NoError(t, err)
+	assert.Equal(t, plain, got)
+
+	encrypted, err = rsa.EncryptOAEP(sha256.New(), rand.Reader, &key.PublicKey, plain, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err = Decrypt(key, encrypted)
+	assert.NoError(t, err)
+	assert.Equal(t, plain, got)
 }

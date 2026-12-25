@@ -24,7 +24,7 @@ func Migrate(ctx context.Context, db *pg.DB, tableName string, model any, extrac
 // It uses the new migration system to track changes and provide rollback capabilities.
 func MigrateWithVersionControl(ctx context.Context, db *pg.DB, tableName string, model any, extracols map[string]string, migrationTable string) error {
 	modelType := reflect.TypeOf(model)
-	if modelType.Kind() == reflect.Ptr {
+	if modelType.Kind() == reflect.Pointer {
 		modelType = modelType.Elem()
 	}
 
@@ -92,7 +92,7 @@ func NewAutoMigrator(db *pg.DB, migrationTable string) *AutoMigrator {
 // RegisterModel registers a model for auto-migration
 func (am *AutoMigrator) RegisterModel(tableName string, model any, extracols map[string]string) {
 	modelType := reflect.TypeOf(model)
-	if modelType.Kind() == reflect.Ptr {
+	if modelType.Kind() == reflect.Pointer {
 		modelType = modelType.Elem()
 	}
 
@@ -399,7 +399,7 @@ func getLegacyColumnInfo(field reflect.StructField) (string, string) {
 	// If coltype is not specified, infer it from the field type.
 	if colType == "" {
 		fieldType := field.Type
-		if fieldType.Kind() == reflect.Ptr {
+		if fieldType.Kind() == reflect.Pointer {
 			fieldType = fieldType.Elem()
 		}
 
