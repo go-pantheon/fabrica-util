@@ -4,7 +4,7 @@
 </div>
 
 <p align="center">
-<a href="https://github.com/go-pantheon/fabrica-util/actions/workflows/test.yml"><img src="https://github.com/go-pantheon/fabrica-util/workflows/Test/badge.svg" alt="Test Status"></a>
+<a href="https://github.com/go-pantheon/fabrica-util/actions/workflows/check.yml"><img src="https://github.com/go-pantheon/fabrica-util/actions/workflows/check.yml/badge.svg" alt="Project checks"></a>
 <a href="https://github.com/go-pantheon/fabrica-util/releases"><img src="https://img.shields.io/github/v/release/go-pantheon/fabrica-util" alt="Latest Release"></a>
 <a href="https://pkg.go.dev/github.com/go-pantheon/fabrica-util"><img src="https://pkg.go.dev/badge/github.com/go-pantheon/fabrica-util" alt="GoDoc"></a>
 <a href="https://goreportcard.com/report/github.com/go-pantheon/fabrica-util"><img src="https://goreportcard.com/badge/github.com/go-pantheon/fabrica-util" alt="Go Report Card"></a>

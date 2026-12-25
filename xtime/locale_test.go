@@ -19,6 +19,13 @@ func TestLocaleInit(t *testing.T) {
 	assert.Equal(t, "Jan", locale.MonthsShort[0])
 }
 
+func preserveLocale(t *testing.T) {
+	t.Helper()
+
+	previous := GetCurrentLocale()
+	t.Cleanup(func() { currentLocale.Store(previous) })
+}
+
 //nolint:paralleltest // modifies global locale state
 func TestSetLocale(t *testing.T) {
 	tests := []struct {
@@ -40,6 +47,7 @@ func TestSetLocale(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			preserveLocale(t)
 			err := SetLocale(tt.language)
 			if tt.wantErr {
 				assert.Error(t, err)
@@ -66,6 +74,7 @@ func TestFormatMonth(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.expected, func(t *testing.T) {
 			// Set English locale for each test
+			preserveLocale(t)
 			err := SetLocale("en")
 			require.NoError(t, err)
 
@@ -91,6 +100,7 @@ func TestFormatWeekday(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.expected, func(t *testing.T) {
 			// Set English locale for each test
+			preserveLocale(t)
 			err := SetLocale("en")
 			require.NoError(t, err)
 
@@ -162,6 +172,7 @@ func TestFormatDuration(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Set English locale for each test
+			preserveLocale(t)
 			err := SetLocale("en")
 			require.NoError(t, err)
 
@@ -203,6 +214,7 @@ func TestFormatDateTime(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(string(tt.language), func(t *testing.T) {
+			preserveLocale(t)
 			err := SetLocale(tt.language)
 			require.NoError(t, err)
 
@@ -244,6 +256,7 @@ func TestFormatDate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(string(tt.language), func(t *testing.T) {
+			preserveLocale(t)
 			err := SetLocale(tt.language)
 			require.NoError(t, err)
 
@@ -277,6 +290,7 @@ func TestFormatTime(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(string(tt.language), func(t *testing.T) {
+			preserveLocale(t)
 			err := SetLocale(tt.language)
 			require.NoError(t, err)
 
@@ -289,6 +303,7 @@ func TestFormatTime(t *testing.T) {
 //nolint:paralleltest // modifies global locale state
 func TestFormatRelative(t *testing.T) {
 	// Test with English locale
+	preserveLocale(t)
 	err := SetLocale("en")
 	require.NoError(t, err)
 
@@ -309,6 +324,7 @@ func TestFormatRelative(t *testing.T) {
 
 //nolint:paralleltest // modifies global locale state
 func TestInitWithLanguage(t *testing.T) {
+	preserveLocale(t)
 	err := Init(Config{
 		Language: LanguageEn,
 		Timezone: "UTC",
@@ -383,6 +399,7 @@ func TestFormatWithLanguage(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			preserveLocale(t)
 			if err := SetLocale(tt.language); err != nil {
 				_ = SetLocale("en")
 			}

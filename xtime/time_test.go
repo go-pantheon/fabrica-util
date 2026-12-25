@@ -11,9 +11,8 @@ import (
 
 //nolint:paralleltest // modifies global locale state
 func TestInit(t *testing.T) {
-	t.Parallel()
-
 	t.Run("successful init", func(t *testing.T) {
+		preserveLocale(t)
 		err := Init(Config{Language: "zh-CN", Timezone: "UTC"})
 		require.NoError(t, err)
 		// Test that GetLocation returns a valid location
@@ -25,6 +24,7 @@ func TestInit(t *testing.T) {
 	t.Run("invalid timezone", func(t *testing.T) {
 		t.Parallel()
 
+		preserveLocale(t)
 		err := Init(Config{Language: "en", Timezone: "Invalid/Timezone"})
 		assert.Error(t, err)
 	})
@@ -32,6 +32,7 @@ func TestInit(t *testing.T) {
 	t.Run("default values", func(t *testing.T) {
 		t.Parallel()
 
+		preserveLocale(t)
 		err := Init(Config{})
 		require.NoError(t, err)
 		// Test that GetLocation returns a valid location
@@ -44,6 +45,7 @@ func TestInit(t *testing.T) {
 func TestTime(t *testing.T) {
 	t.Parallel()
 
+	preserveLocale(t)
 	err := InitSimple("en")
 	require.NoError(t, err)
 
@@ -80,6 +82,7 @@ func TestFormat(t *testing.T) {
 	t.Run("with init", func(t *testing.T) {
 		t.Parallel()
 
+		preserveLocale(t)
 		err := Init(Config{Language: "en", Timezone: "UTC"})
 		require.NoError(t, err)
 
@@ -105,6 +108,7 @@ func TestFormat(t *testing.T) {
 func TestNextDailyTime(t *testing.T) {
 	t.Parallel()
 
+	preserveLocale(t)
 	err := InitSimple("en")
 	require.NoError(t, err)
 
@@ -147,6 +151,7 @@ func TestNextDailyTime(t *testing.T) {
 func TestNextWeeklyTime(t *testing.T) {
 	t.Parallel()
 
+	preserveLocale(t)
 	err := InitSimple("en")
 	require.NoError(t, err)
 
@@ -183,6 +188,7 @@ func TestNextWeeklyTime(t *testing.T) {
 func TestNextMonthlyTime(t *testing.T) {
 	t.Parallel()
 
+	preserveLocale(t)
 	err := InitSimple("en")
 	require.NoError(t, err)
 
@@ -219,6 +225,7 @@ func TestNextMonthlyTime(t *testing.T) {
 func TestStartOfDay(t *testing.T) {
 	t.Parallel()
 
+	preserveLocale(t)
 	err := InitSimple("en")
 	require.NoError(t, err)
 
@@ -232,6 +239,7 @@ func TestStartOfDay(t *testing.T) {
 func TestStartOfWeek(t *testing.T) {
 	t.Parallel()
 
+	preserveLocale(t)
 	err := InitSimple("en")
 	require.NoError(t, err)
 
@@ -273,6 +281,7 @@ func TestStartOfMonth(t *testing.T) {
 	t.Run("with carbon", func(t *testing.T) {
 		t.Parallel()
 
+		preserveLocale(t)
 		err := InitSimple("en")
 		require.NoError(t, err)
 
@@ -327,6 +336,7 @@ func TestInTimezone(t *testing.T) {
 //nolint:paralleltest
 func TestGetLocation(t *testing.T) {
 	t.Run("with initialized location", func(t *testing.T) {
+		preserveLocale(t)
 		err := Init(Config{Language: "en", Timezone: "Asia/Shanghai"})
 		require.NoError(t, err)
 
@@ -347,6 +357,7 @@ func TestGetLocation(t *testing.T) {
 func TestLeapYearAndMonthDays(t *testing.T) {
 	t.Parallel()
 
+	preserveLocale(t)
 	err := InitSimple("en")
 	require.NoError(t, err)
 
@@ -516,6 +527,7 @@ func TestLeapYearDetection(t *testing.T) {
 func TestMonthBoundaries(t *testing.T) {
 	t.Parallel()
 
+	preserveLocale(t)
 	err := InitSimple("en")
 	require.NoError(t, err)
 
