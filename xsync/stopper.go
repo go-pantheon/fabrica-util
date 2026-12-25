@@ -45,9 +45,15 @@ type StopWaitable interface {
 	WaitStopped() <-chan struct{}
 }
 
+// GoStopWaitable groups tasks registered before the batch completes. Final
+// waits for all registered tasks, Quick for the first exit. Registration
+// after completion starts a new batch, independent of manual Stop or TurnOff.
 type GoStopWaitable interface {
 	Go(msg string, fn func() error, filters ...func(err error) bool)
+	// GoWaitStop runs fn once asynchronously. Before the first task it waits
+	// for that batch. Between batches it observes the completed batch.
 	GoWaitStop(msg string, fn func() error)
+	// GoAndStop binds stop to the same batch as fn. Callbacks may run concurrently.
 	GoAndStop(msg string, fn func() error, stop func() error, filters ...func(err error) bool)
 }
 
@@ -75,10 +81,9 @@ type Stopper struct {
 	trigger     chan struct{} // closed when stop is triggered
 	stoppedChan chan struct{} // closed when stopped
 
-	stopType             stopType
-	innerStopWg          sync.WaitGroup
-	innerStopTrigger     chan struct{}
-	innerStopTriggerOnce sync.Once
+	stopType stopType
+	done     chan struct{} // Open before the first task, nil between batches.
+	active   int           // Final stop only.
 
 	timeout time.Duration
 }
@@ -105,8 +110,8 @@ func NewStopper(timeout time.Duration, opts ...StopperOption) *Stopper {
 		stoppedChan: make(chan struct{}),
 		timeout:     timeout,
 
-		stopType:         stopTypeFinal, // default to final stop
-		innerStopTrigger: make(chan struct{}),
+		stopType: stopTypeFinal, // default to final stop
+		done:     make(chan struct{}),
 	}
 
 	for _, opt := range opts {
@@ -202,31 +207,69 @@ func (s *Stopper) toStoppedState() {
 }
 
 func (s *Stopper) GoAndStop(msg string, fn func() error, stop func() error, filters ...func(err error) bool) {
-	s.GoWaitStop(msg, stop)
-	s.Go(msg, fn, filters...)
+	done := s.startTask(msg, fn, filters...)
+	goAfterBatch(msg, done, stop)
 }
 
 func (s *Stopper) Go(msg string, fn func() error, filters ...func(err error) bool) {
+	s.startTask(msg, fn, filters...)
+}
+
+// Register before launching so even a task that has not run yet counts toward final stop.
+func (s *Stopper) startTask(msg string, fn func() error, filters ...func(err error) bool) <-chan struct{} {
+	s.mu.Lock()
+
+	if s.done == nil {
+		s.done = make(chan struct{})
+	}
+
+	if s.stopType == stopTypeFinal {
+		s.active++
+	}
+
+	done := s.done
+	s.mu.Unlock()
+
 	Go(msg, func() error {
-		defer s.innerStopTriggerOnce.Do(func() {
-			close(s.innerStopTrigger)
-		})
-
-		if s.stopType == stopTypeFinal {
-			s.innerStopWg.Add(1)
-			defer s.innerStopWg.Done()
-		}
-
+		defer s.finishTask(done)
 		return fn()
 	}, filters...)
+
+	return done
+}
+
+func (s *Stopper) finishTask(done <-chan struct{}) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// A quick-stop task can outlive its batch.
+	if s.done != done {
+		return
+	}
+
+	if s.stopType == stopTypeFinal {
+		s.active--
+		if s.active != 0 {
+			return
+		}
+	}
+
+	close(s.done)
+	s.done = nil
 }
 
 func (s *Stopper) GoWaitStop(msg string, fn func() error) {
-	Go(msg, func() error {
-		<-s.innerStopTrigger
+	s.mu.Lock()
+	done := s.done
+	s.mu.Unlock()
 
-		if s.stopType == stopTypeFinal {
-			s.innerStopWg.Wait()
+	goAfterBatch(msg, done, fn)
+}
+
+func goAfterBatch(msg string, done <-chan struct{}, fn func() error) {
+	Go(msg, func() error {
+		if done != nil {
+			<-done
 		}
 
 		return fn()
