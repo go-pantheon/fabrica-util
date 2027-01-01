@@ -4,12 +4,25 @@ package compress
 import (
 	"bytes"
 	"compress/zlib"
+	"io"
 	"slices"
 	"sync"
 	"sync/atomic"
 
 	"github.com/go-pantheon/fabrica-util/errors"
 )
+
+const maxPooledBufferCap = 64 << 10
+
+func putBuffer(buf *bytes.Buffer) {
+	if buf == nil {
+		return
+	}
+	buf.Reset()
+	if buf.Cap() <= maxPooledBufferCap {
+		bufferPool.Put(buf)
+	}
+}
 
 var (
 	defaultWeakThreshold   = &atomic.Int64{}
@@ -69,10 +82,7 @@ func Compress(data []byte) (ret []byte, didCompress bool, err error) {
 	}
 
 	buffer := bufferPool.Get().(*bytes.Buffer)
-	defer func() {
-		buffer.Reset()
-		bufferPool.Put(buffer)
-	}()
+	defer putBuffer(buffer)
 
 	writer, err := zlib.NewWriterLevel(buffer, level)
 	if err != nil {
@@ -107,10 +117,7 @@ func Decompress(data []byte) (ret []byte, err error) {
 	}
 
 	buffer := bufferPool.Get().(*bytes.Buffer)
-	defer func() {
-		buffer.Reset()
-		bufferPool.Put(buffer)
-	}()
+	defer putBuffer(buffer)
 
 	if _, err = buffer.ReadFrom(reader); err != nil {
 		err = errors.Wrap(err, "read from decompressor failed")
@@ -127,4 +134,38 @@ func Decompress(data []byte) (ret []byte, err error) {
 	ret = slices.Clone(buffer.Bytes())
 
 	return ret, nil
+}
+
+// DecompressLimit decompresses zlib data while strictly bounding output to limit bytes.
+func DecompressLimit(data []byte, limit int64) ([]byte, error) {
+	if limit <= 0 {
+		return nil, errors.Errorf("decompress limit must be positive, got %d", limit)
+	}
+	if len(data) == 0 {
+		return []byte{}, nil
+	}
+
+	reader, err := zlib.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, errors.Wrap(err, "create zlib reader failed")
+	}
+
+	out, err := io.ReadAll(io.LimitReader(reader, limit+1))
+	if err != nil {
+		_ = reader.Close()
+
+		return nil, errors.Wrap(err, "read from decompressor failed")
+	}
+
+	if int64(len(out)) > limit {
+		_ = reader.Close()
+
+		return nil, errors.Errorf("decompressed payload exceeds limit %d bytes", limit)
+	}
+
+	if err = reader.Close(); err != nil {
+		return nil, errors.Wrap(err, "close decompressor failed")
+	}
+
+	return out, nil
 }

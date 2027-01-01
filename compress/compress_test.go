@@ -2,6 +2,7 @@ package compress
 
 import (
 	"bytes"
+	"compress/zlib"
 	cryptorand "crypto/rand"
 	"encoding/json"
 	"fmt"
@@ -317,4 +318,56 @@ func cryptoRandFloat64() float64 {
 func byteOrder8(b [8]byte) uint64 {
 	return uint64(b[0])<<56 | uint64(b[1])<<48 | uint64(b[2])<<40 | uint64(b[3])<<32 |
 		uint64(b[4])<<24 | uint64(b[5])<<16 | uint64(b[6])<<8 | uint64(b[7])
+}
+
+func TestDecompressLimitAndPoolCap(t *testing.T) {
+	t.Parallel()
+
+	buildBomb := func(size int) []byte {
+		var buf bytes.Buffer
+		w, err := zlib.NewWriterLevel(&buf, zlib.BestCompression)
+		require.NoError(t, err)
+		zeros := make([]byte, 64<<10)
+		for remaining := size; remaining > 0; {
+			n := min(remaining, len(zeros))
+			_, err = w.Write(zeros[:n])
+			require.NoError(t, err)
+			remaining -= n
+		}
+		require.NoError(t, w.Close())
+		return buf.Bytes()
+	}
+
+	_, err := DecompressLimit([]byte{1}, 0)
+	require.Error(t, err)
+
+	empty, err := DecompressLimit(nil, 1024)
+	require.NoError(t, err)
+	require.Empty(t, empty)
+
+	const limit = 4 << 20
+	atLimit := buildBomb(limit)
+	got, err := DecompressLimit(atLimit, limit)
+	require.NoError(t, err)
+	require.Len(t, got, limit)
+
+	overOne := buildBomb(limit + 1)
+	got, err = DecompressLimit(overOne, limit)
+	require.Error(t, err)
+	require.Nil(t, got)
+	require.Contains(t, err.Error(), "exceeds limit")
+
+	bomb16M := buildBomb(16 << 20)
+	got, err = DecompressLimit(bomb16M, limit)
+	require.Error(t, err)
+	require.Nil(t, got)
+
+	// Verify oversized buffer is discarded rather than retained in bufferPool.
+	oversized := bytes.NewBuffer(make([]byte, 0, maxPooledBufferCap+1))
+	putBuffer(oversized)
+	for range 16 {
+		b := bufferPool.Get().(*bytes.Buffer)
+		require.LessOrEqual(t, b.Cap(), maxPooledBufferCap)
+		bufferPool.Put(b)
+	}
 }
